@@ -73,7 +73,8 @@
     "NOTICE",
     "AUTHORS",
     "CITATION.cff",
-    "REUSE.toml"
+    "REUSE.toml",
+    ".github/workflows/larena-package-ci.yml"
   ],
   "forbidden_files": [
     "routes/*",
