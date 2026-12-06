@@ -32,6 +32,12 @@ p95 500 ms, error share 5%) when the response has been sent, with tags `route` (
 values must start with a letter) and `outcome` (`error` for 5xx). The application appends it as global middleware
 in `bootstrap/app.php`: `$middleware->append(\Larena\Monitoring\Http\RequestTimingMiddleware::class);`.
 
+Server timing: the same middleware puts `Server-Timing: db;dur=<ms>;desc="<n> queries", total;dur=<ms>` on every
+answer — the database's own time and number of queries of the request, and the whole request in the application —
+so a screen's server time is read in the browser's network panel. Durations and a count only. An answer that already
+carries its own `Server-Timing` (a site page's parts) keeps it. `LARENA_SERVER_TIMING=true|false`
+(`larena-monitoring.server_timing`); unset, it is on outside production. The kill switch does not touch it.
+
 Scheduled commands: `larena:monitoring:rollup` (every minute: minute, hour and day rollups),
 `larena:monitoring:prune` (daily: raw samples and minute rollups 7 days, hour and day rollups 90 days) and
 `larena:monitoring:report --days=7 --package= --json` with a verdict per metric: working, degraded (error share

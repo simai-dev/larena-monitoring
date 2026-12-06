@@ -73,7 +73,10 @@
     "CITATION.cff",
     "REUSE.toml",
     "scripts/check-delivery-manifest.php",
-    ".github/workflows/larena-package-ci.yml"
+    ".github/workflows/larena-package-ci.yml",
+    "src/Runtime/ServerTiming.php",
+    "tests/Feature/ServerTimingHeaderTest.php",
+    "CHANGELOG.md"
   ],
   "forbidden_files": [
     "routes/*",
