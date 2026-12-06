@@ -30,6 +30,15 @@ final class ServerTiming
         return is_bool($value) ? $value : !$app->environment('production');
     }
 
+    /** Whether the request is one the header is given on: its path matches larena-monitoring.server_timing_paths. */
+    public static function covers(Repository $config, \Illuminate\Http\Request $request): bool
+    {
+        $paths = $config->get('larena-monitoring.server_timing_paths', ['admin', 'admin/*']);
+        $paths = is_array($paths) ? array_values(array_filter($paths, 'is_string')) : [];
+
+        return $paths !== [] && $request->is(...$paths);
+    }
+
     /** A request begins: what came before it (booting, another request in the same worker) is not its own. */
     public function start(): void
     {

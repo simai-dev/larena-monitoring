@@ -11,6 +11,10 @@ return [
     'server_timing' => env('LARENA_SERVER_TIMING') === null ? null
         : filter_var(env('LARENA_SERVER_TIMING'), FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE),
 
+    // Where the header is given: the admin's screens. A site's page has its own Server-Timing (its parts, turned on and
+    // off by the site's own setting) and its read API answers every miss alike, so neither gets this one.
+    'server_timing_paths' => ['admin', 'admin/*'],
+
     // Share (0..1) of ok timings and gauges kept; counters and errors are always kept.
     'sample_rate' => (float) env('LARENA_MONITORING_SAMPLE_RATE', 1.0),
 

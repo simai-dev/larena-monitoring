@@ -19,7 +19,8 @@ use Throwable;
  * Tags carry codes only: the route NAME (never the URI, path or parameters; 'unnamed' when the route has none),
  * the method, the status class (http_2xx … http_5xx) and the outcome (error for 5xx, ok otherwise).
  * Recording never breaks the request; with the kill switch on, Metrics is NullMetrics and nothing is written.
- * The answer also carries `Server-Timing` (database time and queries, whole request) where ServerTiming is on.
+ * The admin's answers also carry `Server-Timing` (database time and queries, whole request) where ServerTiming is on
+ * (larena-monitoring.server_timing_paths; a site's page keeps its own header).
  *
  * Root appends it as global middleware in bootstrap/app.php:
  *     ->withMiddleware(function (Middleware $middleware): void {
@@ -51,7 +52,8 @@ final class RequestTimingMiddleware
         $response = $next($request);
         try {
             if ($response instanceof Response && !$response->headers->has('Server-Timing') && $this->container->bound(ServerTiming::class)
-                && ServerTiming::enabled($this->container->make('config'), $this->container->make('app'))) {
+                && ServerTiming::enabled($this->container->make('config'), $this->container->make('app'))
+                && ServerTiming::covers($this->container->make('config'), $request)) {
                 $response->headers->set('Server-Timing', $this->container->make(ServerTiming::class)->header((hrtime(true) - $started) / 1_000_000));
             }
         } catch (Throwable) {
