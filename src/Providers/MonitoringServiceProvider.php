@@ -8,6 +8,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\ServiceProvider;
 use Larena\Monitoring\Access\AccessOperationRegistrar;
 use Larena\Monitoring\Console\MetricsReportCommand;
@@ -25,6 +26,7 @@ use Larena\Monitoring\Runtime\RetentionPruner;
 use Larena\Monitoring\Runtime\RollupBuilder;
 use Larena\Monitoring\Runtime\RuntimeMonitoringGateway;
 use Larena\Monitoring\Runtime\SampleWriter;
+use Larena\Monitoring\Runtime\ServerTiming;
 use Throwable;
 
 /**
@@ -63,6 +65,8 @@ final class MonitoringServiceProvider extends ServiceProvider
             return $catalog;
         });
         $this->app->singleton(MetricGuard::class);
+        // One per request: a long-running worker never adds one request's queries to the next.
+        $this->app->scoped(ServerTiming::class);
         $this->app->singleton(BufferedMetrics::class, fn (Application $app): BufferedMetrics => new BufferedMetrics(
             $app->make(MetricGuard::class),
             $app->make(MetricCatalog::class),
@@ -116,6 +120,12 @@ final class MonitoringServiceProvider extends ServiceProvider
         $this->publishes([__DIR__.'/../../config/larena-monitoring.php' => $this->app->configPath('larena-monitoring.php')], 'larena-monitoring-config');
         if ($this->app->runningInConsole()) {
             $this->commands([RollupMetricsCommand::class, PruneMetricsCommand::class, MetricsReportCommand::class]);
+        }
+        // The Server-Timing header counts the request's queries; it is not a recording, so the kill switch leaves it.
+        if (ServerTiming::enabled($this->app->make('config'), $this->app)) {
+            $this->app->make('events')->listen(QueryExecuted::class, function (QueryExecuted $query): void {
+                $this->app->make(ServerTiming::class)->query((float) $query->time);
+            });
         }
         if (!$this->enabled()) {
             return;

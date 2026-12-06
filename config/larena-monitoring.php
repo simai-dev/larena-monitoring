@@ -6,6 +6,11 @@ return [
     // Kill switch: LARENA_MONITORING=false (or 0/off) records nothing.
     'enabled' => filter_var(env('LARENA_MONITORING', true), FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? true,
 
+    // The Server-Timing header of every answer (database time and queries, whole request): LARENA_SERVER_TIMING=true or
+    // false; unset (null), it is on outside production.
+    'server_timing' => env('LARENA_SERVER_TIMING') === null ? null
+        : filter_var(env('LARENA_SERVER_TIMING'), FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE),
+
     // Share (0..1) of ok timings and gauges kept; counters and errors are always kept.
     'sample_rate' => (float) env('LARENA_MONITORING_SAMPLE_RATE', 1.0),
 
