@@ -49,6 +49,18 @@ final class ServerTimingHeaderTest extends TestCase
         self::assertStringNotContainsString('three-queries', $header);
     }
 
+    public function test_each_request_counts_only_its_own_queries(): void
+    {
+        DB::select('select 0');
+        $count = static fn (string $header): int => (int) (preg_match('/desc="(\d+) queries"/', $header, $m) === 1 ? $m[1] : -1);
+        $first = $count((string) $this->get('/three-queries')->headers->get('Server-Timing'));
+        $second = $count((string) $this->get('/three-queries')->headers->get('Server-Timing'));
+
+        self::assertGreaterThanOrEqual(3, $second);
+        // The second request is not the first one's queries plus its own.
+        self::assertLessThanOrEqual($first, $second);
+    }
+
     public function test_an_answer_with_its_own_header_keeps_it(): void
     {
         self::assertSame('render;dur=1.0', $this->get('/own-header')->assertOk()->headers->get('Server-Timing'));

@@ -41,6 +41,13 @@ final class RequestTimingMiddleware
     {
         $started = hrtime(true);
         $request->attributes->set(self::STARTED_AT, $started);
+        try {
+            if ($this->container->bound(ServerTiming::class)) {
+                $this->container->make(ServerTiming::class)->start();
+            }
+        } catch (Throwable) {
+            // Monitoring never breaks the request.
+        }
         $response = $next($request);
         try {
             if ($response instanceof Response && !$response->headers->has('Server-Timing') && $this->container->bound(ServerTiming::class)

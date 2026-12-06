@@ -14,7 +14,8 @@ use Illuminate\Contracts\Foundation\Application;
  *
  * `larena-monitoring.server_timing` (LARENA_SERVER_TIMING) turns it on or off; unset, it is on outside production.
  * An answer that already carries its own header (a site page's SitePageTiming, with its parts) keeps it.
- * One per request (scoped), so a long-running worker never adds one request's queries to the next.
+ * One per request (scoped), and started again when a request begins, so neither the boot nor another request in the
+ * same worker is counted as this request's.
  */
 final class ServerTiming
 {
@@ -27,6 +28,13 @@ final class ServerTiming
         $value = $config->get('larena-monitoring.server_timing');
 
         return is_bool($value) ? $value : !$app->environment('production');
+    }
+
+    /** A request begins: what came before it (booting, another request in the same worker) is not its own. */
+    public function start(): void
+    {
+        $this->database = 0.0;
+        $this->queries = 0;
     }
 
     public function query(float $milliseconds): void
