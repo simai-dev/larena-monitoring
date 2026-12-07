@@ -27,19 +27,20 @@ final class ServerTimingHeaderTest extends TestCase
     /** @param Router $router */
     protected function defineRoutes($router): void
     {
-        $router->get('/three-queries', static function (): string {
+        $router->get('/admin/three-queries', static function (): string {
             DB::select('select 1');
             DB::select('select 2');
             DB::select('select 3');
 
             return 'ok';
         })->name('demo.queries');
-        $router->get('/own-header', static fn () => response('site page')->header('Server-Timing', 'render;dur=1.0'))->name('demo.own');
+        $router->get('/site-page', static fn (): string => 'site page')->name('demo.site');
+        $router->get('/admin/own-header', static fn () => response('site page')->header('Server-Timing', 'render;dur=1.0'))->name('demo.own');
     }
 
     public function test_the_answer_carries_database_time_queries_and_total(): void
     {
-        $header = (string) $this->get('/three-queries')->assertOk()->headers->get('Server-Timing');
+        $header = (string) $this->get('/admin/three-queries')->assertOk()->headers->get('Server-Timing');
 
         self::assertMatchesRegularExpression('/\Adb;dur=\d+\.\d;desc="(\d+) queries", total;dur=\d+\.\d\z/', $header);
         preg_match('/desc="(\d+) queries"/', $header, $count);
@@ -53,8 +54,8 @@ final class ServerTimingHeaderTest extends TestCase
     {
         DB::select('select 0');
         $count = static fn (string $header): int => (int) (preg_match('/desc="(\d+) queries"/', $header, $m) === 1 ? $m[1] : -1);
-        $first = $count((string) $this->get('/three-queries')->headers->get('Server-Timing'));
-        $second = $count((string) $this->get('/three-queries')->headers->get('Server-Timing'));
+        $first = $count((string) $this->get('/admin/three-queries')->headers->get('Server-Timing'));
+        $second = $count((string) $this->get('/admin/three-queries')->headers->get('Server-Timing'));
 
         self::assertGreaterThanOrEqual(3, $second);
         // The second request is not the first one's queries plus its own.
@@ -63,14 +64,14 @@ final class ServerTimingHeaderTest extends TestCase
 
     public function test_an_answer_with_its_own_header_keeps_it(): void
     {
-        self::assertSame('render;dur=1.0', $this->get('/own-header')->assertOk()->headers->get('Server-Timing'));
+        self::assertSame('render;dur=1.0', $this->get('/admin/own-header')->assertOk()->headers->get('Server-Timing'));
     }
 
     public function test_switched_off_there_is_no_header(): void
     {
         config()->set('larena-monitoring.server_timing', false);
 
-        self::assertFalse($this->get('/three-queries')->assertOk()->headers->has('Server-Timing'));
+        self::assertFalse($this->get('/admin/three-queries')->assertOk()->headers->has('Server-Timing'));
     }
 
     public function test_unset_it_is_off_in_production(): void
@@ -78,6 +79,16 @@ final class ServerTimingHeaderTest extends TestCase
         config()->set('larena-monitoring.server_timing', null);
         $this->app['env'] = 'production';
 
-        self::assertFalse($this->get('/three-queries')->assertOk()->headers->has('Server-Timing'));
+        self::assertFalse($this->get('/admin/three-queries')->assertOk()->headers->has('Server-Timing'));
+    }
+
+    public function test_only_the_admin_gets_the_header(): void
+    {
+        // A site's page has its own Server-Timing and its read API answers every miss alike (Train, 1.7.56).
+        self::assertFalse($this->get('/site-page')->assertOk()->headers->has('Server-Timing'));
+        self::assertFalse($this->get('/administrator')->headers->has('Server-Timing'), 'a path that only starts like the admin\'s');
+        config()->set('larena-monitoring.server_timing_paths', ['site-page']);
+        self::assertTrue($this->get('/site-page')->assertOk()->headers->has('Server-Timing'));
+        self::assertFalse($this->get('/admin/three-queries')->assertOk()->headers->has('Server-Timing'));
     }
 }
