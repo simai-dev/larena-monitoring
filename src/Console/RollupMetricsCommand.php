@@ -7,7 +7,7 @@ namespace Larena\Monitoring\Console;
 use Illuminate\Console\Command;
 use Larena\Monitoring\Runtime\RollupBuilder;
 
-/** Builds minute, hour and day rollups from raw samples; scheduled every minute. */
+/** Builds minute, hour and day rollups from raw samples; scheduled every five minutes. */
 final class RollupMetricsCommand extends Command
 {
     protected $signature = 'larena:monitoring:rollup';
