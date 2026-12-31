@@ -140,7 +140,9 @@ final class MonitoringServiceProvider extends ServiceProvider
         $this->app->make('events')->listen(self::FLUSH_EVENTS, $flush);
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
-            $schedule->command('larena:monitoring:rollup')->everyMinute()->withoutOverlapping();
+            // Nothing waits for a minute rollup: the report reads the newest samples themselves, and one run builds every
+            // minute since the last. A process a minute for it was most of an idle site's load.
+            $schedule->command('larena:monitoring:rollup')->everyFiveMinutes()->withoutOverlapping();
             $schedule->command('larena:monitoring:prune')->daily()->withoutOverlapping();
         });
     }

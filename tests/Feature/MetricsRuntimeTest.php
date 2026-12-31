@@ -326,14 +326,40 @@ final class MetricsRuntimeTest extends TestCase
         ], $this->samples());
     }
 
-    public function test_schedules_rollup_every_minute_and_prune_daily(): void
+    public function test_one_run_builds_every_minute_missed_since_the_last(): void
+    {
+        $start = Carbon::parse('2026-10-19 12:00:00', 'UTC');
+        $sample = function (int $minute) use ($start): void {
+            $this->travelTo($start->copy()->addMinutes($minute)->addSeconds(10));
+            $this->metrics()->timing('demo.request', (float) $minute, ['outcome' => 'ok']);
+            $this->flush();
+        };
+        $sample(0);
+        $this->travelTo($start->copy()->addMinutes(3));
+        $this->app->make(RollupBuilder::class)->run();
+        for ($minute = 1; $minute <= 15; $minute++) {
+            $sample($minute);
+        }
+        $this->travelTo($start->copy()->addMinutes(18));
+        $this->app->make(RollupBuilder::class)->run();
+
+        $built = DB::table(RollupBuilder::TABLE)->where('period', 'm')->where('metric_id', 'demo.request')
+            ->orderBy('bucket_start')->get(['bucket_start', 'count', 'sum']);
+        self::assertCount(16, $built);
+        foreach ($built as $minute => $row) {
+            self::assertSame($start->copy()->addMinutes($minute)->format('Y-m-d H:i:s'), $row->bucket_start);
+            self::assertSame([1, (float) $minute], [(int) $row->count, (float) $row->sum]);
+        }
+    }
+
+    public function test_schedules_rollup_every_five_minutes_and_prune_daily(): void
     {
         $events = collect($this->app->make(Schedule::class)->events());
         $rollup = $events->first(static fn ($event): bool => str_contains((string) $event->command, 'larena:monitoring:rollup'));
         $prune = $events->first(static fn ($event): bool => str_contains((string) $event->command, 'larena:monitoring:prune'));
 
         self::assertNotNull($rollup);
-        self::assertSame('* * * * *', $rollup->expression);
+        self::assertSame('*/5 * * * *', $rollup->expression);
         self::assertTrue($rollup->withoutOverlapping);
         self::assertNotNull($prune);
         self::assertSame('0 0 * * *', $prune->expression);
